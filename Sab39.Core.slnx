@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+  </Folder>
+  <Project Path="Sab39.Core.Analyzers/Sab39.Core.Analyzers.csproj" />
+  <Project Path="Sab39.Core.CodeGen/Sab39.Core.CodeGen.csproj" />
+  <Project Path="Sab39.Core/Sab39.Core.csproj" />
+</Solution>

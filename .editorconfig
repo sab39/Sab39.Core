@@ -1,0 +1,29 @@
+# Canonical copy lives here. Other repos symlink their own .editorconfig to this file
+# (e.g. C:\Code\Sab39.SomethingElse\.editorconfig -> ..\Sab39.Core\.editorconfig).
+
+root = true
+
+[*]
+indent_style = space
+end_of_line = crlf
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.cs]
+indent_size = 4
+
+# Always var when syntactically legal
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+
+# Naming: camelCase for private fields and locals, no leading underscore
+dotnet_naming_rule.private_members_camel_case.symbols = private_fields
+dotnet_naming_rule.private_members_camel_case.style = camel_case
+dotnet_naming_rule.private_members_camel_case.severity = suggestion
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+dotnet_naming_style.camel_case.capitalization = camel_case
