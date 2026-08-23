@@ -1,12 +1,17 @@
 <#
 .SYNOPSIS
-Scaffolds a new Sab39.* solution alongside this repo, wired up to the shared Sab39.Core
-.editorconfig / Directory.Build.props via symlink, and initialized as a local git repo.
+Scaffolds a new Sab39.* solution alongside this repo, wired up to Sab39.Core's shared build
+settings, and initialized as a local git repo.
 
 .DESCRIPTION
 The new repo is created as a sibling of the Sab39.Core repo this script lives in, located via
 $PSScriptRoot rather than a hardcoded path or git - so a copy of Sab39.Core somewhere else, even
 one with its git metadata stripped, still scaffolds correctly next to itself.
+
+Two different sharing mechanisms are used, deliberately. .editorconfig is symlinked, because it has
+no include mechanism and nothing about it is expected to vary per repo. Directory.Build.props and
+Directory.Build.targets are generated as real files that <Import> Sab39.Core's
+Directory.Build.Common.props/.targets, so each repo keeps somewhere to put its own build settings.
 
 .PARAMETER Name
 Full project/solution name, e.g. Sab39.Foo. Created next to the Sab39.Core repo, e.g. C:\Code\Sab39.Foo.
@@ -77,19 +82,40 @@ $projFile = Get-ChildItem $projectDir -Filter "$Name.*proj" | Select-Object -Fir
 
 dotnet sln $slnFile add $projFile
 
-# Relative symlink targets, resolved against the new repo's own folder - which is a sibling of
+# Relative symlink target, resolved against the new repo's own folder - which is a sibling of
 # $coreRoot, hence the "..\$coreName\" form. Kept relative so the pair of repos stays movable.
 New-Item -ItemType SymbolicLink -Path (Join-Path $root ".editorconfig") -Target "..\$coreName\.editorconfig" | Out-Null
-New-Item -ItemType SymbolicLink -Path (Join-Path $root "Directory.Build.props") -Target "..\$coreName\Directory.Build.props" | Out-Null
+
+# Directory.Build.props/.targets are real files rather than symlinks so this repo has somewhere to
+# put build settings of its own - anything added after the Import overrides the shared value.
+foreach ($ext in 'props', 'targets') {
+    $wrapper = @"
+<Project>
+
+  <!--
+    Shared Sab39.* build settings live in $coreName\Directory.Build.Common.$ext. This file is the
+    per-repo wrapper: add anything specific to this repo *after* the Import, where it overrides.
+  -->
+
+  <Import Project="`$(MSBuildThisFileDirectory)..\$coreName\Directory.Build.Common.$ext" />
+
+</Project>
+"@
+    Set-Content -Path (Join-Path $root "Directory.Build.$ext") -Value $wrapper
+}
 
 dotnet new gitignore -o $root
 
-# .gitignore is generated fresh per-project (unlike .editorconfig/Directory.Build.props, which are
-# maintained in Sab39.Core and symlinked in), so it's the only one of the three added as a Solution Item.
+# Everything here is a real per-repo file, so all three are Solution Items. .editorconfig is not -
+# it's a symlink to Sab39.Core's copy, not a file this repo owns.
+$solutionItems = '.gitignore', 'Directory.Build.props', 'Directory.Build.targets'
+$itemLines = ($solutionItems | ForEach-Object { "    <File Path=`"$_`" />" }) -join "`r`n"
+$folderBlock = "  <Folder Name=`"/Solution Items/`">`r`n$itemLines`r`n  </Folder>`r`n"
+
 $slnContent = Get-Content $slnFile -Raw
-$slnContent = $slnContent -replace '<Solution>\r?\n', "<Solution>`r`n  <Folder Name=`"/Solution Items/`">`r`n    <File Path=`".gitignore`" />`r`n  </Folder>`r`n"
+$slnContent = $slnContent -replace '<Solution>\r?\n', "<Solution>`r`n$folderBlock"
 Set-Content -Path $slnFile -Value $slnContent -NoNewline
 
 git -C $root init
 
-Write-Host "Created $root ($ProjectType, solution $(Split-Path $slnFile -Leaf)), symlinked to $coreName, git-initialized."
+Write-Host "Created $root ($ProjectType, solution $(Split-Path $slnFile -Leaf)), wired to $coreName, git-initialized."

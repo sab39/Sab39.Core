@@ -1,7 +1,14 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.Common.props" />
+    <File Path="Directory.Build.Common.targets" />
     <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+  </Folder>
+  <Folder Name="/Utils/">
+    <File Path="Utils/New-Sab39Project.ps1" />
   </Folder>
   <Project Path="Sab39.Core.Analyzers/Sab39.Core.Analyzers.csproj" />
   <Project Path="Sab39.Core.CodeGen/Sab39.Core.CodeGen.csproj" />

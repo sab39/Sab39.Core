@@ -1,0 +1,24 @@
+<Project>
+
+  <!--
+    Canonical shared build logic for every Sab39.* repo - the .targets counterpart to
+    Directory.Build.Common.props. Not consumed directly by MSBuild: each repo has its own real
+    Directory.Build.targets that <Import>s this one and can add repo-specific targets after the
+    import. Sab39.Core's own wrapper sits next to this file; sibling repos import it as
+    ..\Sab39.Core\Directory.Build.Common.targets.
+
+    Because this is a real imported file rather than a symlink, $(MSBuildThisFileDirectory) always
+    resolves to this repo's root no matter which repo did the importing - so relative paths can be
+    written directly against it.
+
+    Deliberately empty for now. It exists so the plumbing is already in place (both wrappers, both
+    Solution Items entries, the scaffolding script's generation step) if something ever does need
+    late-evaluation semantics - properties and items that must see the project file's own values,
+    or actual build targets.
+
+    Use this file rather than Common.props when the content has to run *after* the project file:
+    Directory.Build.props is imported at the top of every project, Directory.Build.targets at the
+    bottom. Plain settings belong in Common.props.
+  -->
+
+</Project>

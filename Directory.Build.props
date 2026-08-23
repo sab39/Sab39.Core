@@ -1,50 +1,15 @@
 <Project>
 
   <!--
-    Canonical copy lives here. Other repos symlink their own Directory.Build.props to this file
-    (e.g. C:\Code\Sab39.SomethingElse\Directory.Build.props -> ..\Sab39.Core\Directory.Build.props).
-    Because of that, any relative path in this file must go through `..\Sab39.Core\...` rather than
-    assuming it's already inside Sab39.Core - $(MSBuildThisFileDirectory) may reflect either the
-    symlink's apparent folder or the real target's folder depending on the resolving tool, and only
-    the `..\Sab39.Core\...` form resolves correctly either way.
+    Sab39.Core's own Directory.Build.props. Every Sab39.* repo has one of these: a real file (not a
+    symlink) that pulls in the shared settings and leaves room for repo-specific ones. Sibling repos
+    import ..\Sab39.Core\Directory.Build.Common.props; here the canonical file is a sibling of this
+    one, so the path is local.
+
+    Repo-specific settings go *after* the import - last property definition wins, so anything here
+    overrides the shared value.
   -->
 
-  <PropertyGroup>
-    <LangVersion>latest</LangVersion>
-    <Nullable>enable</Nullable>
-    <!--
-      Style rules configured in .editorconfig are build warnings, not just IDE squiggles, and
-      warnings block the build. Severities stay at 'warning' in .editorconfig so the distinction
-      survives: TreatWarningsAsErrors is one global switch to flip off mid-refactor, and
-      WarningsNotAsErrors is the per-rule escape hatch when a particular one shouldn't block.
-    -->
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!--
-      RS1038/RS1036: the analyzer assembly also carries its code fix, so it references
-      Microsoft.CodeAnalysis.Workspaces. Roslyn reads analyzer type names from metadata and only
-      instantiates the DiagnosticAnalyzer-derived ones, so the compiler never loads the fixer and
-      never needs Workspaces - splitting into a separate CodeFixes assembly buys nothing here.
-      RS2008: analyzer release tracking is for publicly shipped analyzer packages; these are
-      consumed by ProjectReference from sibling repos and never packed.
-    -->
-    <NoWarn>$(NoWarn);RS1038;RS1036;RS2008</NoWarn>
-  </PropertyGroup>
-
-  <!-- Every project in this solution except the analyzer/generator themselves pulls those two in as analyzers. -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sab39.Core.Analyzers' And '$(MSBuildProjectName)' != 'Sab39.Core.CodeGen'">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)..\Sab39.Core\Sab39.Core.Analyzers\Sab39.Core.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)..\Sab39.Core\Sab39.Core.CodeGen\Sab39.Core.CodeGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-  </ItemGroup>
-
-  <!--
-    Every project except Sab39.Core itself and the analyzer/generator also gets a normal reference
-    to Sab39.Core. Sab39.Core is excluded to avoid a self-reference; the analyzer/generator are
-    excluded because referencing Sab39.Core from them would make Sab39.Core depend on them for
-    compilation (as an analyzer, above) while they'd depend on Sab39.Core's build output - circular.
-  -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sab39.Core' And '$(MSBuildProjectName)' != 'Sab39.Core.Analyzers' And '$(MSBuildProjectName)' != 'Sab39.Core.CodeGen'">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)..\Sab39.Core\Sab39.Core\Sab39.Core.csproj" />
-  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.Common.props" />
 
 </Project>

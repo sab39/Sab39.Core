@@ -1,0 +1,15 @@
+<Project>
+
+  <!--
+    Sab39.Core's own Directory.Build.targets - the .targets counterpart to Directory.Build.props.
+    Every Sab39.* repo has one: a real file (not a symlink) that pulls in the shared build logic and
+    leaves room for repo-specific targets. Sibling repos import
+    ..\Sab39.Core\Directory.Build.Common.targets; here the canonical file is a sibling of this one,
+    so the path is local.
+
+    Repo-specific content goes *after* the import.
+  -->
+
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.Common.targets" />
+
+</Project>
