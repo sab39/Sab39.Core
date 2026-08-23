@@ -1,10 +1,15 @@
 <#
 .SYNOPSIS
-Scaffolds a new Sab39.* solution alongside this repo, wired up to Sab39.Core's shared build
-settings, and initialized as a local git repo.
+Scaffolds a new Sab39.* project, either in a new sibling repo of this one - wired up to Sab39.Core's
+shared build settings and initialized as a local git repo - or in an existing repo's solution.
 
 .DESCRIPTION
-The new repo is created as a sibling of the Sab39.Core repo this script lives in, located via
+The first two dot-separated components of the given name are the repo name; the whole name is the
+project name. So Sab39.Foo creates repo Sab39.Foo containing project Sab39.Foo, and Sab39.Foo.Bar
+creates - or extends - repo Sab39.Foo, adding project Sab39.Foo.Bar to it. Whether a repo is created
+or extended depends only on whether its directory already exists.
+
+The repo is created as a sibling of the Sab39.Core repo this script lives in, located via
 $PSScriptRoot rather than a hardcoded path or git - so a copy of Sab39.Core somewhere else, even
 one with its git metadata stripped, still scaffolds correctly next to itself.
 
@@ -12,9 +17,17 @@ Two different sharing mechanisms are used, deliberately. .editorconfig is symlin
 no include mechanism and nothing about it is expected to vary per repo. Directory.Build.props and
 Directory.Build.targets are generated as real files that <Import> Sab39.Core's
 Directory.Build.Common.props/.targets, so each repo keeps somewhere to put its own build settings.
+All of those are repo-level, so they're only produced when the repo itself is being created.
+
+A project added to a repo that already has projects in it picks up default ProjectReferences to its
+ancestors by name: for each ancestor from its parent down to the repo, that ancestor's .Core project
+and then the ancestor itself, whichever of them the solution already contains.
 
 .PARAMETER Name
-Full project/solution name, e.g. Sab39.Foo. Created next to the Sab39.Core repo, e.g. C:\Code\Sab39.Foo.
+Full project name, e.g. Sab39.Foo or Sab39.Foo.Bar. Needs at least two dot-separated components,
+since the first two are the repo name. The repo sits next to the Sab39.Core repo, e.g.
+C:\Code\Sab39.Foo, and the project in a folder of its own name beneath it. A two-component name is
+therefore a repo's root project, and is only accepted when that repo is being created.
 
 .PARAMETER ProjectType
 The short template name you'd pass to 'dotnet new <ProjectType>' (e.g. classlib, console, wpf).
@@ -22,6 +35,9 @@ If omitted, available template names are listed and the script stops without cre
 
 .EXAMPLE
 New-Sab39Project.ps1 Sab39.Foo classlib
+
+.EXAMPLE
+New-Sab39Project.ps1 Sab39.Foo.Tests mstest
 #>
 [CmdletBinding()]
 param(
@@ -66,21 +82,104 @@ $coreRoot = Split-Path $PSScriptRoot -Parent
 $coreName = Split-Path $coreRoot -Leaf
 $codeRoot = Split-Path $coreRoot -Parent
 
-$root = Join-Path $codeRoot $Name
-if (Test-Path $root) {
-    throw "$root already exists."
+# The first two components are the repo; the whole name is the project. One component gives no repo
+# name to work with, so it's an error rather than a guess.
+$parts = $Name -split '\.'
+if ($parts.Count -lt 2) {
+    throw "'$Name' has only one component. A name needs at least two dot-separated ones, since the first two are the repo name - e.g. Sab39.Foo, or Sab39.Foo.Bar for a project inside the Sab39.Foo repo."
 }
 
-New-Item -ItemType Directory -Path $root | Out-Null
+$repoName = $parts[0..1] -join '.'
+$root = Join-Path $codeRoot $repoName
 
-dotnet new sln -n $Name -o $root
-$slnFile = Get-ChildItem $root -Filter "$Name.sln*" | Select-Object -First 1 -ExpandProperty FullName
+# An existing repo directory is the normal multi-project case, so it can't double as collision
+# protection any more; the solution file has to be there for this to be a repo we scaffolded.
+$isNewRepo = -not (Test-Path $root)
+if ($isNewRepo) {
+    New-Item -ItemType Directory -Path $root | Out-Null
+    dotnet new sln -n $repoName -o $root
+}
+elseif (-not (Test-Path (Join-Path $root "$repoName.sln*"))) {
+    throw "$root exists but has no $repoName solution file in it - unrelated folder, or a half-scaffolded repo."
+}
+
+$slnFile = Get-ChildItem $root -Filter "$repoName.sln*" | Select-Object -First 1 -ExpandProperty FullName
+
+# Snapshot of what's already in the solution, taken before the new project joins it: used both to
+# reject a duplicate and to work out which default references the new project should get.
+$slnProjects = @(dotnet sln $slnFile list | Where-Object { $_ -match '\.[^\\/.]+proj$' })
 
 $projectDir = Join-Path $root $Name
-dotnet new $ProjectType -n $Name -o $projectDir
-$projFile = Get-ChildItem $projectDir -Filter "$Name.*proj" | Select-Object -First 1 -ExpandProperty FullName
+if (-not $isNewRepo) {
+    # A root-named project is only ever the one a repo is created with, so a two-component name into
+    # an existing repo is always a mistake - whether or not that root project is still there.
+    if ($Name -eq $repoName) {
+        throw "$Name names the root project of the $repoName repo, which already exists. A root project can only be created along with its repo; give the new project a longer name, e.g. $Name.Core."
+    }
+    if (Test-Path $projectDir) {
+        throw "$projectDir already exists."
+    }
+    if ($slnProjects -match "[\\/]$([regex]::Escape($Name))\.[^\\/.]+proj$") {
+        throw "$Name is already a project in $(Split-Path $slnFile -Leaf)."
+    }
+}
 
-dotnet sln $slnFile add $projFile
+# A repo isn't meant to have both X and X.Core. Adding the Core second is allowed, but it's worth
+# saying so, since the default reference below then points from the Core at the root - the opposite
+# of the direction that pairing usually wants.
+$coreParent = if ($parts[-1] -eq 'Core') { $parts[0..($parts.Count - 2)] -join '.' }
+if ($coreParent -and ($slnProjects | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_) -eq $coreParent })) {
+    Write-Warning "$coreParent is already a project in $(Split-Path $slnFile -Leaf); a repo normally has one of $coreParent and $Name, not both. $Name will reference $coreParent - reverse or remove that if it's the wrong way round."
+}
+
+dotnet new $ProjectType -n $Name -o $projectDir
+
+# A template is free to scaffold more than one project, so add whatever it actually produced rather
+# than assuming a single <Name>.<x>proj.
+$projFiles = @(Get-ChildItem $projectDir -Recurse -Filter '*.*proj' | Select-Object -ExpandProperty FullName)
+if (-not $projFiles) {
+    throw "'dotnet new $ProjectType' produced no project file under $projectDir."
+}
+
+# --include-references defaults to true, which would pull Sab39.Core's own analyzer/codegen/core
+# projects - reached via the Directory.Build wrapper - into this solution alongside the new project.
+dotnet sln $slnFile add --include-references false @projFiles
+
+# Default references: walk up the name one component at a time, from the new project's parent down
+# to the repo, and for each ancestor take its .Core project then the ancestor itself. So
+# Sab39.Foo.Top.Middle.Bottom looks for Sab39.Foo.Top.Middle.Core, Sab39.Foo.Top.Middle,
+# Sab39.Foo.Top.Core, Sab39.Foo.Top, Sab39.Foo.Core, Sab39.Foo - in that order. Whichever of those
+# are already projects in the solution get referenced; the rest are simply absent.
+$candidates = @()
+for ($i = $parts.Count - 1; $i -ge 2; $i--) {
+    $ancestor = $parts[0..($i - 1)] -join '.'
+    # An ancestor's own .Core can name the new project itself, e.g. adding Sab39.Foo.Core.
+    $candidates += @("$ancestor.Core", $ancestor) | Where-Object { $_ -ne $Name }
+}
+
+$refs = @(
+    foreach ($candidate in $candidates) {
+        $match = $slnProjects | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_) -eq $candidate } | Select-Object -First 1
+        if ($match) { Join-Path $root $match }
+    }
+)
+
+if ($refs) {
+    foreach ($projFile in $projFiles) {
+        dotnet add $projFile reference @refs
+    }
+}
+
+$refSummary = if ($refs) {
+    " Referencing $(($refs | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }) -join ', ')."
+}
+
+if (-not $isNewRepo) {
+    Write-Host "Added $Name ($ProjectType, $($projFiles.Count) project$(if ($projFiles.Count -ne 1) { 's' })) to the existing $(Split-Path $slnFile -Leaf) in $root.$refSummary"
+    return
+}
+
+# Everything from here down is repo-level, and only applies when the repo is the one just created.
 
 # Relative symlink target, resolved against the new repo's own folder - which is a sibling of
 # $coreRoot, hence the "..\$coreName\" form. Kept relative so the pair of repos stays movable.
@@ -118,4 +217,4 @@ Set-Content -Path $slnFile -Value $slnContent -NoNewline
 
 git -C $root init
 
-Write-Host "Created $root ($ProjectType, solution $(Split-Path $slnFile -Leaf)), wired to $coreName, git-initialized."
+Write-Host "Created $root (solution $(Split-Path $slnFile -Leaf), project $Name from $ProjectType), wired to $coreName, git-initialized.$refSummary"
