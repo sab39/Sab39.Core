@@ -103,7 +103,10 @@ dotnet_diagnostic.IDE0161.severity = warning
 # ---------------------------------------------------------------------------------------------
 
 # 'private' is never left implicit - reading a declaration shouldn't require knowing the defaults.
-dotnet_style_require_accessibility_modifiers = always
+# Public interface members are the exception: there was never another possibility, so there is no
+# defaulting rule to know and 'public' is noise. Interface members that are private/protected/static
+# are still covered, which is the case where a reader genuinely can't guess.
+dotnet_style_require_accessibility_modifiers = for_non_interface_members
 dotnet_diagnostic.IDE0040.severity = warning
 
 csharp_preferred_modifier_order = public,private,protected,internal,file,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async

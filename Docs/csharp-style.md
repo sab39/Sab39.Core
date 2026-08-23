@@ -73,6 +73,14 @@ Methods and events don't need it — they're PascalCase, so nothing collides.
   member, or an intended derived type.
 - Accessibility is always explicit. `private` is never left implicit just because it's the default;
   a reader shouldn't have to know the defaulting rules to read the declaration.
+
+  **Public interface members are the exception.** The rule is about not having to know the
+  defaulting rules — and for an implicitly-public interface member there is no rule to know,
+  because there was never another possibility. `public` there is noise, not information.
+  `dotnet_style_require_accessibility_modifiers = for_non_interface_members` encodes exactly this,
+  so the carve-out is enforced rather than merely intended. Interface members that are
+  `private`, `protected` or `static` are still covered, which is the case where a reader
+  genuinely can't guess.
 - Modifier order follows the conventional `private static async`, not `async static`.
 
 A long base list moves to its own line with a leading colon, and the constraints follow it:
