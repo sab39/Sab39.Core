@@ -23,7 +23,7 @@ public sealed class UseTargetTypedNewAnalyzer : DiagnosticAnalyzer
 {
     public const string DiagnosticId = "SAB0001";
 
-    private static readonly DiagnosticDescriptor Rule = new(
+    private static readonly DiagnosticDescriptor rule = new(
         DiagnosticId,
         title: "Use an explicit type and a target-typed 'new'",
         messageFormat: "Declare '{1}' as '{0} {1} = new(...)'",
@@ -34,7 +34,7 @@ public sealed class UseTargetTypedNewAnalyzer : DiagnosticAnalyzer
             + "When the initializer is an object creation the type is better placed on the left, "
             + "leaving a target-typed 'new' on the right.");
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [rule];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -59,7 +59,7 @@ public sealed class UseTargetTypedNewAnalyzer : DiagnosticAnalyzer
         var type = context.SemanticModel.GetTypeInfo(objectCreation, context.CancellationToken).Type!;
 
         context.ReportDiagnostic(Diagnostic.Create(
-            Rule,
+            rule,
             location.GetLocation(),
             type.ToMinimalDisplayString(context.SemanticModel, declaration.Type.SpanStart),
             declaration.Variables[0].Identifier.ValueText));

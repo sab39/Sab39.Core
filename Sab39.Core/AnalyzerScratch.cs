@@ -92,4 +92,107 @@ public sealed class AnalyzerScratch
     // 20. IDE0090 expected - a return statement is target-typed and never took 'var'.
     public Widget Returned() => new Widget();
 }
+
+public sealed class BracesScratch
+{
+    private readonly object gate = new();
+
+    public void Cases(bool c, bool d, int value)
+    {
+        // 21. Clean - the whole construct is on one line.
+        if (c) A();
+
+        // 22. SAB0002 expected - same statement, wrapped.
+        if (c)
+            A();
+
+        // 23. Clean - braced, and still one line.
+        if (c) { A(); }
+
+        // 24. Clean - braced and multi-line, the ordinary case.
+        if (c)
+        {
+            A();
+            B();
+        }
+
+        // 25. Clean - a whole chain on one line.
+        if (c) A(); else B();
+
+        // 26. SAB0002 expected - chain broken across lines. One diagnostic, on the 'A()'.
+        if (c) A();
+        else B();
+
+        // 27. SAB0002 expected - single line, but braces on one arm force them on the other.
+        if (c) { A(); } else B();
+
+        // 28. SAB0002 expected - same corollary across an 'else if'.
+        if (c)
+        {
+            A();
+        }
+        else if (d) B();
+
+        // 29. Clean - every arm braced.
+        if (c)
+        {
+            A();
+        }
+        else if (d)
+        {
+            B();
+        }
+        else
+        {
+            A();
+        }
+
+        // 30. SAB0002 expected.
+        for (var i = 0; i < 3; i++)
+            A();
+
+        // 31. Clean.
+        foreach (var item in new[] { 1, 2 }) A();
+
+        // 32. SAB0002 expected.
+        while (c)
+            A();
+
+        // 33. SAB0002 expected - the 'while (c);' tail counts towards the construct's span.
+        do
+            A();
+        while (c);
+
+        // 34. SAB0002 expected on the outer 'using' - stacking is not exempt. The resources are
+        //     declared up front, in the one form SAB0001 leaves alone, to keep the two rules' counts
+        //     independent of each other.
+        MemoryStream first = new(), second = new();
+
+        using (first)
+        using (second)
+        {
+            A();
+        }
+
+        // 35. Clean.
+        lock (this.gate) A();
+
+        // 36. SAB0002 expected - body shares the closing paren's line, but the condition wrapped, so
+        //     the construct as a whole isn't on one line.
+        if (c
+            && d) A();
+
+        // 37. SAB0002 expected - the case where "join onto one line" is the better of the two fixes.
+        if (value < 0)
+            return;
+    }
+
+    private static void A()
+    {
+    }
+
+    private static void B()
+    {
+    }
+}
 #endif

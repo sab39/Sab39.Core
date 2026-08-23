@@ -1,5 +1,18 @@
 # Canonical copy lives here. Other repos symlink their own .editorconfig to this file
 # (e.g. C:\Code\Sab39.SomethingElse\.editorconfig -> ..\Sab39.Core\.editorconfig).
+#
+# This file is the *enforceable subset* of Docs\csharp-style.md. That document is the statement of
+# house style and wins wherever the two disagree - several rules there are held more firmly than
+# anything here checks, because .editorconfig can't express the condition. Its "Wanted but not
+# enforced" section lists them.
+#
+# Severities carry meaning, and are deliberate:
+#   error       - wanted as an error in its own right, not merely via TreatWarningsAsErrors, so it
+#                 survives that being switched off mid-refactor. Currently exactly one rule.
+#   warning     - stated firmly and unconditionally.
+#   suggestion  - a preference with acknowledged exceptions. Visible in the IDE, never breaks a build.
+#   none        - the real rule isn't expressible, so the rule is turned OFF rather than set wrong.
+#                 Every one of these is load-bearing: the default would impose something incorrect.
 
 root = true
 
@@ -12,6 +25,10 @@ insert_final_newline = true
 
 [*.cs]
 indent_size = 4
+
+# ---------------------------------------------------------------------------------------------
+# var and object creation
+# ---------------------------------------------------------------------------------------------
 
 # Always var, except that object creations name their type on the left and use a target-typed
 # 'new' on the right. That carve-out isn't expressible here - csharp_style_var_when_type_is_apparent
@@ -29,12 +46,377 @@ dotnet_diagnostic.IDE0007.severity = warning
 csharp_style_implicit_object_creation_when_type_is_apparent = true
 dotnet_diagnostic.IDE0090.severity = warning
 
-# Naming: camelCase for private fields and locals, no leading underscore
-dotnet_naming_rule.private_members_camel_case.symbols = private_fields
-dotnet_naming_rule.private_members_camel_case.style = camel_case
-dotnet_naming_rule.private_members_camel_case.severity = suggestion
+# ---------------------------------------------------------------------------------------------
+# Braces
+# ---------------------------------------------------------------------------------------------
 
-dotnet_naming_symbols.private_fields.applicable_kinds = field
-dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+# Braces may be omitted only when the whole construct fits on one line - 'if (c) Do();' yes,
+# 'if (c)' + a wrapped body no. Neither setting of csharp_prefer_braces expresses that: 'true'
+# rejects both forms and 'when_multiline' accepts both, because "multiline" asks only whether the
+# embedded statement itself spans lines and never whether it shares a line with the header. So
+# IDE0011 stands down entirely and Sab39.Core.Analyzers' SAB0002 owns the rule.
+dotnet_diagnostic.IDE0011.severity = none
+
+# The one-line form has to survive the formatter for SAB0002's permitted shape to exist at all.
+csharp_style_allow_embedded_statements_on_same_line_experimental = true
+csharp_preserve_single_line_statements = true
+csharp_preserve_single_line_blocks = true
+
+# ---------------------------------------------------------------------------------------------
+# Parentheses
+# ---------------------------------------------------------------------------------------------
+
+# Mixed && / || without parentheses is an ERROR. There's no PEMDAS for boolean operators, and a
+# rule whose author is fastidious enough never to have needed to learn the precedence is a rule the
+# compiler should enforce rather than a preference. Arithmetic is more forgivable, hence suggestion.
+#
+# All four report as IDE0048, but the per-option severity suffix does separate them - verified, see
+# C:\Code\scratch\parens-test. DO NOT also set dotnet_diagnostic.IDE0048.severity: it takes
+# precedence over these suffixes and silently flattens all of them to one severity, losing the error.
+dotnet_style_parentheses_in_other_binary_operators = always_for_clarity:error
+dotnet_style_parentheses_in_relational_binary_operators = always_for_clarity:warning
+dotnet_style_parentheses_in_arithmetic_binary_operators = always_for_clarity:suggestion
+dotnet_style_parentheses_in_other_operators = never_if_unnecessary:suggestion
+
+# ---------------------------------------------------------------------------------------------
+# Usings and namespaces
+# ---------------------------------------------------------------------------------------------
+
+# Alphabetical, System first, blank line between groups. Where Sab39.* sorts is still open - see
+# Docs\csharp-style.md - so nothing here encodes an answer to it.
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = true
+csharp_using_directive_placement = outside_namespace
+dotnet_diagnostic.IDE0065.severity = warning
+
+# IDE0005 refuses to run at build unless GenerateDocumentationFile is true (dotnet/roslyn#41640),
+# and turning that on also turns on CS1591 for every undocumented public member - which is section
+# U's decision, not yet made. Suggestion keeps it live in the IDE meanwhile; promote it to warning
+# alongside whatever gets decided about XML docs.
+dotnet_diagnostic.IDE0005.severity = suggestion
+
+csharp_style_namespace_declarations = file_scoped
+dotnet_diagnostic.IDE0161.severity = warning
+
+# ---------------------------------------------------------------------------------------------
+# Modifiers, accessibility, qualification
+# ---------------------------------------------------------------------------------------------
+
+# 'private' is never left implicit - reading a declaration shouldn't require knowing the defaults.
+dotnet_style_require_accessibility_modifiers = always
+dotnet_diagnostic.IDE0040.severity = warning
+
+csharp_preferred_modifier_order = public,private,protected,internal,file,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async
+dotnet_diagnostic.IDE0036.severity = warning
+
+dotnet_style_readonly_field = true
+dotnet_diagnostic.IDE0044.severity = warning
+
+# 'this.' on fields, because the naming convention deliberately doesn't distinguish private fields
+# from locals and this is the only thing left carrying that information. Methods and events don't
+# need it - they're PascalCase, so nothing collides.
+#
+# Properties are OFF despite private ones being camelCase and having the same ambiguity, because
+# IDE0003/IDE0009 can't filter by accessibility: switching this on would demand 'this.' on public
+# property access too. Private properties are rare next to the public-property-over-private-field
+# majority, so a rule aimed at the rare case would tax the common one. The rule actually wanted -
+# qualify private properties only - is another candidate for a custom analyzer.
+dotnet_style_qualification_for_field = true
+dotnet_style_qualification_for_property = false
+dotnet_style_qualification_for_method = false
+dotnet_style_qualification_for_event = false
+dotnet_diagnostic.IDE0003.severity = warning
+dotnet_diagnostic.IDE0009.severity = warning
+
+# Keywords wherever a type is actually spelled: 'int', not 'Int32'; 'int.Parse', not 'Int32.Parse'.
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
+dotnet_diagnostic.IDE0049.severity = warning
+
+# ---------------------------------------------------------------------------------------------
+# Expression bodies - preferred, but advisory
+# ---------------------------------------------------------------------------------------------
+
+# House style is expression-bodied by default, EXCEPT where a comment has to live inside the body,
+# which forces a block. No setting encodes that, and both candidates were tested:
+#   true                 - right about everything except comment-bearing blocks, which it flags and
+#                          would collapse, destroying the comment placement the rule protects. It
+#                          does leave the wrapped leading-'=>' form alone, which is what's wanted.
+#   when_on_single_line  - rejects that wrapped form outright. Worse.
+# So 'true' at SUGGESTION: correct in the common case, visible in the IDE, and simply not taken on
+# the minority of bodies where a comment is the reason for the braces. A future analyzer could
+# express the real rule (prefer expression body unless the block contains comment trivia).
+csharp_style_expression_bodied_methods = true
+csharp_style_expression_bodied_constructors = true
+csharp_style_expression_bodied_operators = true
+csharp_style_expression_bodied_properties = true
+csharp_style_expression_bodied_indexers = true
+csharp_style_expression_bodied_accessors = true
+csharp_style_expression_bodied_lambdas = true
+csharp_style_expression_bodied_local_functions = true
+dotnet_diagnostic.IDE0021.severity = suggestion
+dotnet_diagnostic.IDE0022.severity = suggestion
+dotnet_diagnostic.IDE0023.severity = suggestion
+dotnet_diagnostic.IDE0024.severity = suggestion
+dotnet_diagnostic.IDE0025.severity = suggestion
+dotnet_diagnostic.IDE0026.severity = suggestion
+dotnet_diagnostic.IDE0027.severity = suggestion
+dotnet_diagnostic.IDE0053.severity = suggestion
+dotnet_diagnostic.IDE0061.severity = suggestion
+
+# Primary constructors are preferred only where the constructor would have been public, and IDE0290
+# turns out to encode exactly that - tested, C:\Code\scratch\primaryctor-test:
+#   - it fires only on PUBLIC constructors. private, internal and protected ones are left alone,
+#     which is the "would have been public" condition, presumably because a primary constructor is
+#     necessarily as accessible as its type.
+#   - it declines when the constructor body does real work rather than just assigning.
+#   - its fix keeps the fields and initialises them from the parameters ('int start = start'),
+#     which is the house rule that primary constructor parameters are captured in initializers and
+#     never referenced from a method body. The fields shadow the parameters, so bodies still read
+#     the fields.
+# It does fire on a type with several public constructors, which is correct - the others already
+# chain through ': this(...)'.
+csharp_style_prefer_primary_constructors = true
+dotnet_diagnostic.IDE0290.severity = warning
+
+dotnet_style_prefer_auto_properties = true
+dotnet_diagnostic.IDE0032.severity = warning
+
+# ---------------------------------------------------------------------------------------------
+# Null handling and pattern matching
+# ---------------------------------------------------------------------------------------------
+
+dotnet_style_null_propagation = true
+dotnet_style_coalesce_expression = true
+csharp_style_conditional_delegate_call = true
+csharp_style_prefer_null_check_over_type_check = true
+csharp_style_prefer_not_pattern = true
+csharp_style_prefer_pattern_matching = true
+csharp_style_pattern_matching_over_is_with_cast_check = true
+csharp_style_pattern_matching_over_as_with_null_check = true
+csharp_style_prefer_extended_property_pattern = true
+csharp_style_inlined_variable_declaration = true
+csharp_style_deconstructed_variable_declaration = true
+csharp_style_prefer_switch_expression = true
+dotnet_diagnostic.IDE0018.severity = warning
+dotnet_diagnostic.IDE0019.severity = warning
+dotnet_diagnostic.IDE0020.severity = warning
+dotnet_diagnostic.IDE0029.severity = warning
+dotnet_diagnostic.IDE0030.severity = warning
+dotnet_diagnostic.IDE0031.severity = warning
+dotnet_diagnostic.IDE0038.severity = warning
+dotnet_diagnostic.IDE0041.severity = warning
+dotnet_diagnostic.IDE0066.severity = warning
+dotnet_diagnostic.IDE0083.severity = warning
+dotnet_diagnostic.IDE0150.severity = warning
+dotnet_diagnostic.IDE0170.severity = suggestion
+
+# Throw expressions are good - 'get => throw new NotImplementedException();' and a switch arm that
+# throws are both house style. What's rejected is using a discard to force an expression into
+# statement position ('_ = x ?? throw ...'), which is about the discard, not the throw, and isn't
+# something any of these rules can see.
+csharp_style_throw_expression = true
+dotnet_diagnostic.IDE0016.severity = suggestion
+
+# ---------------------------------------------------------------------------------------------
+# Collections, initializers, strings
+# ---------------------------------------------------------------------------------------------
+
+dotnet_style_object_initializer = true
+dotnet_style_collection_initializer = true
+dotnet_style_prefer_collection_expression = when_types_loosely_match
+dotnet_diagnostic.IDE0017.severity = warning
+dotnet_diagnostic.IDE0028.severity = warning
+dotnet_diagnostic.IDE0300.severity = warning
+dotnet_diagnostic.IDE0301.severity = warning
+dotnet_diagnostic.IDE0302.severity = warning
+dotnet_diagnostic.IDE0303.severity = warning
+dotnet_diagnostic.IDE0304.severity = warning
+# Fluent chains into a collection expression is the judgement-heavy one of the family.
+dotnet_diagnostic.IDE0305.severity = suggestion
+
+# Never '.ToString()' inside an interpolation hole.
+dotnet_style_prefer_simplified_interpolation = true
+dotnet_diagnostic.IDE0071.severity = warning
+
+dotnet_style_explicit_tuple_names = true
+dotnet_style_prefer_inferred_tuple_names = true
+dotnet_style_prefer_inferred_anonymous_type_member_names = true
+dotnet_diagnostic.IDE0033.severity = warning
+dotnet_diagnostic.IDE0037.severity = suggestion
+
+dotnet_style_prefer_compound_assignment = true
+dotnet_style_prefer_simplified_boolean_expressions = true
+csharp_style_prefer_index_operator = true
+csharp_style_prefer_range_operator = true
+dotnet_diagnostic.IDE0054.severity = warning
+dotnet_diagnostic.IDE0074.severity = warning
+dotnet_diagnostic.IDE0075.severity = warning
+
+# 'using' declarations over 'using' statements - this is what keeps stacked usings from arising.
+csharp_prefer_simple_using_statement = true
+dotnet_diagnostic.IDE0063.severity = warning
+
+# ---------------------------------------------------------------------------------------------
+# Lambdas and local functions
+# ---------------------------------------------------------------------------------------------
+
+# Static lambdas are explicitly NOT wanted - the allocation win doesn't pay for the reading cost
+# outside profiled hot paths. The default is 'true', so this is turned off rather than left alone.
+csharp_prefer_static_anonymous_function = false
+
+# Method group conversion is preferred when the method already stands alone, but 'v => Describe(v)'
+# is right when the capture semantics matter, so this stays advisory.
+csharp_style_prefer_method_group_conversion = true
+dotnet_diagnostic.IDE0200.severity = suggestion
+
+# Not stated either way; both forms appear in the reference file, so nothing is imposed.
+dotnet_diagnostic.IDE0062.severity = none
+
+# ---------------------------------------------------------------------------------------------
+# Formatting
+# ---------------------------------------------------------------------------------------------
+
+# IDE0055 is the single switch behind every formatting option below. It's a SUGGESTION rather than
+# a warning on purpose: a lot of house style is "X is acceptable, Y is generally better", and
+# formatting options can only state one of those. This way the options still drive format-document
+# and 'dotnet format', without a judgement call the options can't express failing a build.
+dotnet_diagnostic.IDE0055.severity = suggestion
+
+# Allman throughout. Provisional only for else/catch/finally, which was never actually stated -
+# see the open questions in Docs\csharp-style.md.
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_new_line_before_members_in_object_initializers = true
+csharp_new_line_before_members_in_anonymous_types = true
+csharp_new_line_between_query_expression_clauses = true
+
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+# Brace aligned with the case label rather than indented under it. First instinct, not experience.
+csharp_indent_case_contents_when_block = false
+csharp_indent_block_contents = true
+csharp_indent_braces = false
+csharp_indent_labels = one_less_than_current
+
+# Spacing is entirely at the defaults. Recorded explicitly anyway so that a future SDK changing one
+# of them can't quietly move the house style.
+csharp_space_after_cast = false
+csharp_space_after_colon_in_inheritance_clause = true
+csharp_space_after_comma = true
+csharp_space_after_dot = false
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_after_semicolon_in_for_statement = true
+csharp_space_around_binary_operators = before_and_after
+csharp_space_around_declaration_statements = false
+csharp_space_before_colon_in_inheritance_clause = true
+csharp_space_before_comma = false
+csharp_space_before_dot = false
+csharp_space_before_open_square_brackets = false
+csharp_space_before_semicolon_in_for_statement = false
+csharp_space_between_empty_square_brackets = false
+csharp_space_between_method_call_empty_parameter_list_parentheses = false
+csharp_space_between_method_call_name_and_opening_parenthesis = false
+csharp_space_between_method_call_parameter_list_parentheses = false
+csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
+csharp_space_between_method_declaration_name_and_open_parenthesis = false
+csharp_space_between_method_declaration_parameter_list_parentheses = false
+csharp_space_between_parentheses = false
+csharp_space_between_square_brackets = false
+
+# ---------------------------------------------------------------------------------------------
+# Blank lines
+# ---------------------------------------------------------------------------------------------
+
+# A block gets air on both sides, blank lines never stack, and nothing dangles after a '=>' or '?'.
+csharp_style_allow_multiple_blank_lines_experimental = false
+csharp_style_allow_statement_immediately_after_block_experimental = false
+csharp_style_allow_blank_lines_between_consecutive_braces_experimental = false
+csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental = false
+csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental = false
+csharp_style_allow_blank_line_after_token_in_arrow_expression_clause_experimental = false
+dotnet_diagnostic.IDE2000.severity = warning
+dotnet_diagnostic.IDE2002.severity = warning
+dotnet_diagnostic.IDE2003.severity = warning
+dotnet_diagnostic.IDE2004.severity = warning
+dotnet_diagnostic.IDE2005.severity = warning
+dotnet_diagnostic.IDE2006.severity = warning
+
+# ---------------------------------------------------------------------------------------------
+# Naming
+# ---------------------------------------------------------------------------------------------
+
+# camelCase with no leading underscore for private fields and properties, parameters and locals;
+# PascalCase for everything else; 'I' on interfaces and 'T' on type parameters. Local functions are
+# locals, not members: 'int twice(int value)', not 'Twice'. Giving up the underscore is what makes
+# 'this.' load-bearing above.
+#
+# Rules are matched top to bottom, first match wins, so these run most specific first. Two things
+# were established by experiment (C:\Code\scratch\naming-test):
+#
+#   - dotnet_naming_rule.*.severity drives the IDE ONLY. Without the dotnet_diagnostic.IDE1006
+#     line below, naming rules are silently unenforced at build. This is easy to get wrong and
+#     looks identical to having no violations.
+#   - Enum members are invisible to the naming analyzer. There is no 'enum_member' kind, and
+#     neither 'field' nor '*' reaches them, so PascalCase on enum members cannot be enforced here.
+dotnet_diagnostic.IDE1006.severity = warning
+
+dotnet_naming_rule.interfaces_i_prefixed.symbols = interfaces
+dotnet_naming_rule.interfaces_i_prefixed.style = i_prefixed_pascal_case
+dotnet_naming_rule.interfaces_i_prefixed.severity = warning
+
+dotnet_naming_rule.type_parameters_t_prefixed.symbols = type_parameters
+dotnet_naming_rule.type_parameters_t_prefixed.style = t_prefixed_pascal_case
+dotnet_naming_rule.type_parameters_t_prefixed.severity = warning
+
+# Constants stay PascalCase even when private - a const is a named literal, not state. This is the
+# one carve-out from "private means camelCase"; delete this rule to fold them back in. Note it
+# deliberately does NOT extend to 'static readonly', which stays camelCase when private.
+dotnet_naming_rule.constants_pascal_case.symbols = constants
+dotnet_naming_rule.constants_pascal_case.style = pascal_case
+dotnet_naming_rule.constants_pascal_case.severity = warning
+
+dotnet_naming_rule.private_state_camel_case.symbols = private_state
+dotnet_naming_rule.private_state_camel_case.style = camel_case
+dotnet_naming_rule.private_state_camel_case.severity = warning
+
+dotnet_naming_rule.locals_camel_case.symbols = locals
+dotnet_naming_rule.locals_camel_case.style = camel_case
+dotnet_naming_rule.locals_camel_case.severity = warning
+
+dotnet_naming_rule.everything_else_pascal_case.symbols = everything_else
+dotnet_naming_rule.everything_else_pascal_case.style = pascal_case
+dotnet_naming_rule.everything_else_pascal_case.severity = warning
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+
+dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
+dotnet_naming_symbols.type_parameters.applicable_accessibilities = *
+
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.applicable_accessibilities = *
+dotnet_naming_symbols.constants.required_modifiers = const
+
+dotnet_naming_symbols.private_state.applicable_kinds = field, property
+dotnet_naming_symbols.private_state.applicable_accessibilities = private
+
+dotnet_naming_symbols.locals.applicable_kinds = local, parameter, local_function
+dotnet_naming_symbols.locals.applicable_accessibilities = *
+
+dotnet_naming_symbols.everything_else.applicable_kinds = *
+dotnet_naming_symbols.everything_else.applicable_accessibilities = *
 
 dotnet_naming_style.camel_case.capitalization = camel_case
+
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+# 'T' alone, and 'TKey'/'TValue', are all accepted - verified, an empty remainder after the prefix
+# satisfies the capitalization check.
+dotnet_naming_style.i_prefixed_pascal_case.capitalization = pascal_case
+dotnet_naming_style.i_prefixed_pascal_case.required_prefix = I
+
+dotnet_naming_style.t_prefixed_pascal_case.capitalization = pascal_case
+dotnet_naming_style.t_prefixed_pascal_case.required_prefix = T

@@ -24,12 +24,12 @@ namespace Sab39.Core.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ExplicitTypeForObjectCreationSuppressor : DiagnosticSuppressor
 {
-    private static readonly SuppressionDescriptor Rule = new(
+    private static readonly SuppressionDescriptor rule = new(
         id: "SABS0001",
         suppressedDiagnosticId: "IDE0007",
         justification: "An object creation names its type on the left and uses a target-typed 'new' (SAB0001).");
 
-    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions => [Rule];
+    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions => [rule];
 
     public override void ReportSuppressions(SuppressionAnalysisContext context)
     {
@@ -37,7 +37,7 @@ public sealed class ExplicitTypeForObjectCreationSuppressor : DiagnosticSuppress
         {
             if (ShouldSuppress(diagnostic, context.CancellationToken))
             {
-                context.ReportSuppression(Suppression.Create(Rule, diagnostic));
+                context.ReportSuppression(Suppression.Create(rule, diagnostic));
             }
         }
     }
