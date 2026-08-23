@@ -11,6 +11,24 @@
 
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <!--
+      Style rules configured in .editorconfig are build warnings, not just IDE squiggles, and
+      warnings block the build. Severities stay at 'warning' in .editorconfig so the distinction
+      survives: TreatWarningsAsErrors is one global switch to flip off mid-refactor, and
+      WarningsNotAsErrors is the per-rule escape hatch when a particular one shouldn't block.
+    -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!--
+      RS1038/RS1036: the analyzer assembly also carries its code fix, so it references
+      Microsoft.CodeAnalysis.Workspaces. Roslyn reads analyzer type names from metadata and only
+      instantiates the DiagnosticAnalyzer-derived ones, so the compiler never loads the fixer and
+      never needs Workspaces - splitting into a separate CodeFixes assembly buys nothing here.
+      RS2008: analyzer release tracking is for publicly shipped analyzer packages; these are
+      consumed by ProjectReference from sibling repos and never packed.
+    -->
+    <NoWarn>$(NoWarn);RS1038;RS1036;RS2008</NoWarn>
   </PropertyGroup>
 
   <!-- Every project in this solution except the analyzer/generator themselves pulls those two in as analyzers. -->

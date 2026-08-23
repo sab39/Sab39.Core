@@ -1,7 +1,18 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
+
+  <!--
+    Workspaces pulls in Microsoft.CodeAnalysis.CSharp transitively and is what the code fix needs.
+    Pinned to the Roslyn version shipped by both the SDK and VS 18 - an analyzer built against a
+    newer Roslyn than its host won't load.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.9.0" PrivateAssets="all" />
+  </ItemGroup>
 
 </Project>

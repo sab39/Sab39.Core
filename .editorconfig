@@ -13,10 +13,21 @@ insert_final_newline = true
 [*.cs]
 indent_size = 4
 
-# Always var when syntactically legal
-csharp_style_var_for_built_in_types = true:suggestion
-csharp_style_var_when_type_is_apparent = true:suggestion
-csharp_style_var_elsewhere = true:suggestion
+# Always var, except that object creations name their type on the left and use a target-typed
+# 'new' on the right. That carve-out isn't expressible here - csharp_style_var_when_type_is_apparent
+# would also drop 'var' from casts and factory methods - so IDE0007 stays on for everything and
+# Sab39.Core.Analyzers' SABS0001 suppresses it on object creations only.
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = true
+dotnet_diagnostic.IDE0007.severity = warning
+
+# IDE0090 stands down on any local declaration where the 'var' preference above applies - it won't
+# offer to simplify a 'new' it thinks should become 'var' instead - so SAB0001 covers locals in both
+# their 'var x = new Foo()' and 'Foo x = new Foo()' forms. IDE0090 still earns its keep everywhere
+# 'var' was never an option: fields, properties, return statements, arguments, array elements.
+csharp_style_implicit_object_creation_when_type_is_apparent = true
+dotnet_diagnostic.IDE0090.severity = warning
 
 # Naming: camelCase for private fields and locals, no leading underscore
 dotnet_naming_rule.private_members_camel_case.symbols = private_fields
