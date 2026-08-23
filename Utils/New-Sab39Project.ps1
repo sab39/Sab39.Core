@@ -17,7 +17,9 @@ Two different sharing mechanisms are used, deliberately. .editorconfig is symlin
 no include mechanism and nothing about it is expected to vary per repo. Directory.Build.props and
 Directory.Build.targets are generated as real files that <Import> Sab39.Core's
 Directory.Build.Common.props/.targets, so each repo keeps somewhere to put its own build settings.
-All of those are repo-level, so they're only produced when the repo itself is being created.
+All of those are repo-level, so they're only produced when the repo itself is being created - as is
+the solution folder holding Sab39.Core's own projects, which are in the solution because the
+Directory.Build wiring references them.
 
 A project added to a repo that already has projects in it picks up default ProjectReferences to its
 ancestors by name: for each ancestor from its parent down to the repo, that ancestor's .Core project
@@ -105,9 +107,28 @@ elseif (-not (Test-Path (Join-Path $root "$repoName.sln*"))) {
 
 $slnFile = Get-ChildItem $root -Filter "$repoName.sln*" | Select-Object -First 1 -ExpandProperty FullName
 
-# Snapshot of what's already in the solution, taken before the new project joins it: used both to
-# reject a duplicate and to work out which default references the new project should get.
+# Snapshot of what this repo already had, taken before anything is added to the solution: used both
+# to reject a duplicate and to work out which default references the new project should get.
 $slnProjects = @(dotnet sln $slnFile list | Where-Object { $_ -match '\.[^\\/.]+proj$' })
+
+if ($isNewRepo) {
+    # The Directory.Build wrapper gives every project here a ProjectReference to Sab39.Core's own
+    # projects, which don't build from this solution unless they're in it. Taken from the Common
+    # files rather than hardcoded, so this stays right if that wiring changes. They go in a solution
+    # folder of their own: present and browsable, but out of the way of the repo's own projects.
+    $commonContent = ('props', 'targets' | ForEach-Object { Get-Content (Join-Path $coreRoot "Directory.Build.Common.$_") -Raw }) -join "`n"
+    $coreProjects = @(
+        [regex]::Matches($commonContent, 'ProjectReference\s+Include="\$\(MSBuildThisFileDirectory\)([^"]+)"') |
+            ForEach-Object { Join-Path $coreRoot $_.Groups[1].Value } | Select-Object -Unique
+    )
+
+    if ($coreProjects) {
+        dotnet sln $slnFile add --include-references false --solution-folder $coreName @coreProjects
+    }
+    else {
+        Write-Warning "No ProjectReference to a $coreName project found in Directory.Build.Common.props/.targets, so none were added to the solution. If that wiring still exists, this script's parsing of it has gone stale."
+    }
+}
 
 $projectDir = Join-Path $root $Name
 if (-not $isNewRepo) {
