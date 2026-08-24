@@ -11,6 +11,22 @@ rule is soft — those are collected under "Wanted but not enforced" at the end.
 them as custom analyzers, the way SAB0001 and SAB0002 already are, is a standing option that hasn't
 been taken up yet.
 
+**What's written here is decided. Silence is not.** Where this doc says nothing, how the tooling
+currently behaves is not evidence of how it's meant to behave — it's just where the setup happens
+to have got to.
+
+**The glaring case is analyzer selection and diagnostic severity.** Most of `.editorconfig` and
+most of this doc are deliberate; which analyzers run, and at what severity, emphatically is not.
+Expect considerably more to be enabled than is today, some `WarningsNotAsErrors` and `NoWarn`
+carve-outs to appear, and more custom analyzers in the vein of SAB0001 and SAB0002 wherever
+`.editorconfig` can't express what's actually wanted. Warnings-as-errors itself is staying. A
+formatter pass is expected too — `dotnet format` on build, on save, on commit, or as a tooling
+hook — with only its least-annoying home still undecided.
+
+The practical consequence, and the reason this is worth stating: **a clean build does not mean the
+code matches house style, and a diagnostic that isn't currently firing is not one that has been
+decided against.** Read the rules here. Don't infer them from what the compiler lets through.
+
 Derived from the annotated pass over `Sab39.Core\FormattingScratch.cs`, sections A–T. Section
 letters are referenced below where it's useful to go back and look at the example.
 
