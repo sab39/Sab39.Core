@@ -40,12 +40,15 @@
   </ItemGroup>
 
   <!--
-    Every project except Sab39.Core itself and the analyzer/generator also gets a normal reference
-    to Sab39.Core. Sab39.Core is excluded to avoid a self-reference; the analyzer/generator are
+    Every project except Sab39.Core itself and any analyzer/generator also gets a normal reference
+    to Sab39.Core. Sab39.Core is excluded to avoid a self-reference; the analyzers and generators are
     excluded because referencing Sab39.Core from them would make Sab39.Core depend on them for
     compilation (as an analyzer, above) while they'd depend on Sab39.Core's build output - circular.
+
+    The suffix match rather than a name match is deliberate: it covers analyzers and generators in
+    sibling repos too, which target netstandard2.0 and couldn't reference net10.0 Sab39.Core anyway.
   -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sab39.Core' And '$(MSBuildProjectName)' != 'Sab39.Core.Analyzers' And '$(MSBuildProjectName)' != 'Sab39.Core.CodeGen'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sab39.Core' And !$(MSBuildProjectName.EndsWith('.Analyzers')) And !$(MSBuildProjectName.EndsWith('.CodeGen'))">
     <ProjectReference Include="$(MSBuildThisFileDirectory)Sab39.Core\Sab39.Core.csproj" />
   </ItemGroup>
 
