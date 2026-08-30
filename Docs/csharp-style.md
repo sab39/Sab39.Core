@@ -5,6 +5,11 @@ The mechanically enforceable subset lives in `.editorconfig`, and the two rules 
 expressible there live in `Sab39.Core.Analyzers` (SAB0001, SAB0002). Where this doc and a tool
 disagree, this doc is what was meant.
 
+> **Maintaining this doc.** Record decisions and measured facts — not transient status, not verification
+> status, not history. It's re-read by every future agent before any work starts, so everything here
+> has to earn that: "we considered X and rejected it" only does when it stops *every* future reader
+> asking again.
+
 That gap is a backlog, not a settlement. Several rules below are stated more strongly than anything
 currently enforces them, because the tooling can't express the condition rather than because the
 rule is soft — those are collected under "Wanted but not enforced" at the end. Encoding more of
@@ -340,7 +345,7 @@ be flippable mid-refactor. This one should survive that being turned off.
 - Redundant parens around a single term, no — unless they're genuinely making something clearer.
 
 All three report as **IDE0048**, but the per-option severity suffix separates them, which is
-verified rather than assumed (`C:\Code\scratch\parens-test`):
+verified rather than assumed (the `parens-test` scratch project):
 
 ```ini
 dotnet_style_parentheses_in_arithmetic_binary_operators = always_for_clarity:suggestion

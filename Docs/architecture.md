@@ -8,12 +8,10 @@ Companion documents: **`csharp-style.md`** is the canonical statement of house s
 `.editorconfig` is the enforceable subset. This document covers everything else — what's in the
 repo, how it's put together, and why.
 
-## How to maintain this doc
-
-Record decisions and the reasoning behind them, things measured rather than assumed, and constraints
-that came from outside the code. Don't record transient state, task status, or verification status —
-those belong in `Docs/WIP/`. **When recording an open item, state the problem, not a guessed
-solution.**
+> **Maintaining this doc.** Record decisions and measured facts — not transient status, not verification
+> status, not history. It's re-read by every future agent before any work starts, so everything here
+> has to earn that: "we considered X and rejected it" only does when it stops *every* future reader
+> asking again.
 
 ---
 
@@ -105,8 +103,8 @@ if `Utils\` ever grows subdirectories — `<Folder Name="/Utils/Git/">`.
 
 ## .editorconfig gotchas found the hard way
 
-All measured, not assumed. Scratch projects left in place as evidence: `C:\Code\scratch\parens-test`
-and `C:\Code\scratch\naming-test`.
+All measured, not assumed, with the scratch projects that measured them (`parens-test`,
+`naming-test`) left in place as evidence.
 
 - **`dotnet_naming_rule.*.severity` drives the IDE only.** Without
   `dotnet_diagnostic.IDE1006.severity`, naming rules are silently unenforced at build —

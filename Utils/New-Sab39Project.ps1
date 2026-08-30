@@ -226,6 +226,13 @@ foreach ($ext in 'props', 'targets') {
 
 dotnet new gitignore -o $root
 
+# Local-only files (*.local.*) are never published, even in a repo with a pushed upstream.
+Add-Content -Path (Join-Path $root ".gitignore") -Value @"
+
+# Local-only files, not for the published repo
+*.local.*
+"@
+
 # Everything here is a real per-repo file, so all three are Solution Items. .editorconfig is not -
 # it's a symlink to Sab39.Core's copy, not a file this repo owns.
 $solutionItems = '.gitignore', 'Directory.Build.props', 'Directory.Build.targets'
