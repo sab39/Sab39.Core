@@ -297,7 +297,8 @@ annotating every property that has nothing to do with the receiver.
 
 # New-Sab39Project.ps1
 
-`Utils\New-Sab39Project.ps1` scaffolds a new repo, or adds a project to an existing one. It lives
+`Utils\New-Sab39Project.ps1` scaffolds a new repo, adds a project to an existing one, or pulls
+another repo's projects into a solution with `-Include` — any combination of the three. It lives
 here rather than in a personal scripts folder because it's a Sab39.Core authoring tool: it has to
 know this repo's layout — the shared `.editorconfig`, the `Directory.Build` files, the
 analyzer/codegen wiring — so it belongs next to what it knows about.
@@ -335,7 +336,8 @@ the project must not already exist either on disk or in the solution.
 
 A two-component name *is* a repo's root project, so it's rejected outright for an existing repo —
 whether or not that root project is still present. A root project only ever comes into being
-alongside its repo.
+alongside its repo. The one two-component name aimed at an existing repo that *is* accepted names no
+project at all: it's the include-only form below, where the name identifies the repo being added to.
 
 ## Default ProjectReferences
 
@@ -350,6 +352,36 @@ code adds nothing and the path needs no special-casing.
 `X` and `X.Core` aren't meant to coexist, so adding an `X.Core` to a solution that already has `X`
 warns and continues. The reference it gets points from the `.Core` at the root, which is the opposite
 of the direction that pairing usually wants — hence the warning rather than silence.
+
+## `-Include`: another repo's projects in this solution
+
+`-Include Sab39.Bar` adds every project `Sab39.Bar` owns to this repo's solution, in a solution folder
+of that name. That's the shape `/Sab39.Core/` already has, and the shape a game repo has for the
+engine repo beneath it — the flag is the generalization of both. It takes a list, and combines freely
+with creating a project or a repo.
+
+**It only affects solution membership.** The `ProjectReference`s from this repo's projects to the
+included repo's are per-project and stay hand-written: real ones pair projects by suffix, reach past
+the obvious counterpart, and reference generators as `OutputItemType="Analyzer"`. No heuristic gets
+that right, and a wrong default reference is worse than none.
+
+**Includes are transitive**, and each repo is read from *its own* solution. An included repo's
+out-of-repo entries are used only to learn which further repo names to go and resolve; the entries
+themselves are never copied. An includer's copy of another repo is a snapshot that can drift, so
+taking it would propagate a stale list — resolving each repo from the one solution that is authority
+on its own contents can't. Which repo an out-of-repo entry means comes from resolving its path against
+`$codeRoot`, not from the text, so any way of spelling it works.
+
+The walk is breadth-first with a visited set seeded with the repo being added to, so a cycle back to
+it is simply where the walk stops. A repo the solution already carries — spotted by the `..\<repo>\`
+prefix its entries have — is skipped when reached transitively, since two included repos sharing a
+dependency (or an included repo also building on Sab39.Core) is the ordinary case, but it's an error
+when named outright, where it can only be a mistake. All of this resolves *before* anything is
+created, so a mistyped include fails without leaving a half-made repo behind.
+
+**Include-only**: `-Include` with no `-ProjectType` creates nothing and just adds the includes, so it
+takes a repo-level name identifying the repo to add them to, and that repo must already exist. There's
+no new-repo form, because creating a repo means creating its root project, which needs a type.
 
 ## Other behaviour worth knowing
 
@@ -368,9 +400,11 @@ of the direction that pairing usually wants — hence the warning rather than si
   projects, which every repo reaches through the `Directory.Build` wrapper. The script pins it to
   false. The new-repo path never showed this only because `dotnet sln add` runs before the wrapper is
   written, so the references didn't exist yet at that moment.
-- **With no `-ProjectType`** it lists the available templates: `dotnet new list --type project`,
-  parsed down to the Short Name column, printing `classlib, console, mstest, blazor` first (blazor =
-  the unified Server+WASM "Blazor Web App" template) then the rest alphabetically.
+- **With no `-ProjectType` and no `-Include`** it lists the available templates:
+  `dotnet new list --type project`, parsed down to the Short Name column, printing
+  `classlib, console, mstest, blazor` first (blazor = the unified Server+WASM "Blazor Web App"
+  template) then the rest alphabetically. With `-Include` there's a job to do without a type, so an
+  omitted one means the include-only form instead.
 
 ---
 

@@ -25,21 +25,44 @@ A project added to a repo that already has projects in it picks up default Proje
 ancestors by name: for each ancestor from its parent down to the repo, that ancestor's .Core project
 and then the ancestor itself, whichever of them the solution already contains.
 
+-Include pulls another repo's projects into this repo's solution, in a solution folder of that repo's
+name - the same shape the Sab39.Core folder has, and what a game repo does with the engine repo it's
+built on. Includes are transitive: including a repo also includes whatever it includes, each read
+from its own solution rather than copied out of the one that included it, so what lands here is what
+each repo currently says about itself and not a stale copy of it.
+
+-Include only affects solution membership: the ProjectReferences between the two repos' projects are
+a per-project matter and stay hand-written.
+
 .PARAMETER Name
 Full project name, e.g. Sab39.Foo or Sab39.Foo.Bar. Needs at least two dot-separated components,
 since the first two are the repo name. The repo sits next to the Sab39.Core repo, e.g.
 C:\Code\Sab39.Foo, and the project in a folder of its own name beneath it. A two-component name is
-therefore a repo's root project, and is only accepted when that repo is being created.
+therefore a repo's root project, and is only accepted when that repo is being created - or, with
+-Include and no ProjectType, when that existing repo is the one being included *into*.
 
 .PARAMETER ProjectType
 The short template name you'd pass to 'dotnet new <ProjectType>' (e.g. classlib, console, wpf).
-If omitted, available template names are listed and the script stops without creating anything.
+If omitted, available template names are listed and the script stops without creating anything -
+unless -Include was given, in which case no project is created and only the includes are added.
+
+.PARAMETER Include
+One or more repo names, e.g. Sab39.Bar, whose projects are added to this repo's solution under a
+solution folder of that name. Each must exist as a sibling of Sab39.Core and have a solution, which
+is where its projects - and the further repos it includes - are read from. Repos the solution already
+has are skipped when reached transitively, and rejected when named outright.
 
 .EXAMPLE
 New-Sab39Project.ps1 Sab39.Foo classlib
 
 .EXAMPLE
 New-Sab39Project.ps1 Sab39.Foo.Tests mstest
+
+.EXAMPLE
+New-Sab39Project.ps1 Sab39.Foo classlib -Include Sab39.Bar
+
+.EXAMPLE
+New-Sab39Project.ps1 Sab39.Foo -Include Sab39.Bar
 #>
 [CmdletBinding()]
 param(
@@ -47,10 +70,14 @@ param(
     [string]$Name,
 
     [Parameter(Position = 1)]
-    [string]$ProjectType
+    [string]$ProjectType,
+
+    [string[]]$Include
 )
 
-if (-not $ProjectType) {
+# Without a project type there's normally nothing to do but say what the options are. With -Include
+# there is: the includes alone are a whole job, so an omitted type means "just do those".
+if (-not $ProjectType -and -not $Include) {
     Write-Host "Specify a project type - the short name you'd pass to 'dotnet new <type>'. Available project templates:"
 
     $lines = dotnet new list --type project
@@ -94,9 +121,94 @@ if ($parts.Count -lt 2) {
 $repoName = $parts[0..1] -join '.'
 $root = Join-Path $codeRoot $repoName
 
+# Reads one repo's solution for what -Include needs from it: the projects it owns, and the names of
+# the repos it includes in turn. Only the *names* are taken from its out-of-repo entries, never the
+# entries themselves - those are that solution's copy of another repo and can have drifted from it,
+# so each repo is resolved from its own solution, which is the one authority on what it contains.
+function Resolve-Sab39IncludeRepo {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$RepoName)
+
+    $includeParts = $RepoName -split '\.'
+    if ($includeParts.Count -ne 2) {
+        throw "'$RepoName' isn't a repo name - a repo is exactly two dot-separated components, so that would be $($includeParts[0..1] -join '.')."
+    }
+
+    $includeRoot = Join-Path $codeRoot $RepoName
+    if (-not (Test-Path $includeRoot)) {
+        throw "No $RepoName repo at $includeRoot."
+    }
+
+    $includeSln = Get-ChildItem $includeRoot -Filter "$RepoName.sln*" | Select-Object -First 1 -ExpandProperty FullName
+    if (-not $includeSln) {
+        throw "$includeRoot has no $RepoName solution file, so there's nothing authoritative to take its project list from."
+    }
+
+    $projects = @()
+    $dependsOn = @()
+    foreach ($entry in @(dotnet sln $includeSln list | Where-Object { $_ -match '\.[^\\/.]+proj$' })) {
+        $full = [IO.Path]::GetFullPath((Join-Path $includeRoot $entry))
+        if ($entry -notmatch '^\.\.[\\/]') {
+            $projects += $full
+            continue
+        }
+        # Out-of-repo, so an include of its own. Which repo it is comes from where the resolved path
+        # lands under the code root, rather than from the text, so any way of spelling it works.
+        if (-not $full.StartsWith("$codeRoot$([IO.Path]::DirectorySeparatorChar)", [StringComparison]::OrdinalIgnoreCase)) {
+            throw "$RepoName's solution has $entry, which is outside $codeRoot - not an include this can follow."
+        }
+        $dependsOn += ($full.Substring($codeRoot.Length + 1) -split '[\\/]')[0]
+    }
+
+    [pscustomobject]@{
+        Name = $RepoName
+        Projects = $projects
+        DependsOn = @($dependsOn | Select-Object -Unique)
+    }
+}
+
+# Resolved before anything is created, so a mistyped or missing include fails without leaving a
+# half-made repo behind. Breadth-first from the named repos through whatever they include, with the
+# repo being added to seeded as visited: a cycle back to it is simply where the walk stops.
+$includeRepos = @()
+if ($Include) {
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $seen.Add($repoName) | Out-Null
+
+    $pending = [Collections.Generic.Queue[string]]::new()
+    foreach ($includeName in $Include) {
+        if ($includeName -eq $repoName) {
+            throw "-Include $includeName names $repoName itself, which is the repo being included into."
+        }
+        if ($seen.Add($includeName)) { $pending.Enqueue($includeName) }
+    }
+
+    while ($pending.Count) {
+        $resolved = Resolve-Sab39IncludeRepo $pending.Dequeue()
+        $includeRepos += $resolved
+        foreach ($dependency in $resolved.DependsOn) {
+            if ($seen.Add($dependency)) { $pending.Enqueue($dependency) }
+        }
+    }
+}
+
 # An existing repo directory is the normal multi-project case, so it can't double as collision
 # protection any more; the solution file has to be there for this to be a repo we scaffolded.
 $isNewRepo = -not (Test-Path $root)
+
+# -Include with no project type is a whole job on its own: add the includes and create nothing. That
+# needs an existing repo to add them to - a repo is still only ever created along with its root
+# project - and the name given is that repo, not a project in it.
+$includeOnly = -not $ProjectType
+if ($includeOnly) {
+    if ($isNewRepo) {
+        throw "There's no $repoName repo at $root to add $($Include -join ', ') to. A repo is created with its root project, so give a project type as well to create it."
+    }
+    if ($Name -ne $repoName) {
+        throw "$Name names a project, so it needs a project type. To only add $($Include -join ', ') to its repo's solution, name the repo: $repoName."
+    }
+}
+
 if ($isNewRepo) {
     New-Item -ItemType Directory -Path $root | Out-Null
     dotnet new sln -n $repoName -o $root
@@ -128,6 +240,41 @@ if ($isNewRepo) {
     else {
         Write-Warning "No ProjectReference to a $coreName project found in Directory.Build.Common.props/.targets, so none were added to the solution. If that wiring still exists, this script's parsing of it has gone stale."
     }
+}
+
+# Which repos the solution already carries, from the ..\<repo>\ prefix their entries have - plus, for
+# a repo just created, Sab39.Core, which the block above has this moment put there.
+$existingIncludes = @(
+    $slnProjects | ForEach-Object { if ($_ -match '^\.\.[\\/]([^\\/]+)[\\/]') { $Matches[1] } } | Select-Object -Unique
+)
+if ($isNewRepo) { $existingIncludes += $coreName }
+
+# Naming one that's already there is a mistake worth reporting. Reaching one transitively isn't: two
+# included repos sharing a dependency, or including a repo that also builds on Sab39.Core, is the
+# ordinary case, and it just means there's nothing left to do for that one.
+foreach ($includeName in $Include) {
+    if ($existingIncludes -contains $includeName) {
+        throw "$includeName is already in $(Split-Path $slnFile -Leaf)."
+    }
+}
+
+$addedIncludes = @()
+foreach ($includeRepo in @($includeRepos | Where-Object { $existingIncludes -notcontains $_.Name })) {
+    if (-not $includeRepo.Projects) {
+        Write-Warning "$($includeRepo.Name)'s solution lists none of its own projects, so nothing was added for it."
+        continue
+    }
+    dotnet sln $slnFile add --include-references false --solution-folder $includeRepo.Name @($includeRepo.Projects)
+    $addedIncludes += $includeRepo.Name
+}
+
+$includeSummary = if ($addedIncludes) { " Including $($addedIncludes -join ', ')." }
+
+if ($includeOnly) {
+    if ($addedIncludes) {
+        Write-Host "Added $($addedIncludes -join ', ') to $(Split-Path $slnFile -Leaf) in $root."
+    }
+    return
 }
 
 $projectDir = Join-Path $root $Name
@@ -196,7 +343,7 @@ $refSummary = if ($refs) {
 }
 
 if (-not $isNewRepo) {
-    Write-Host "Added $Name ($ProjectType, $($projFiles.Count) project$(if ($projFiles.Count -ne 1) { 's' })) to the existing $(Split-Path $slnFile -Leaf) in $root.$refSummary"
+    Write-Host "Added $Name ($ProjectType, $($projFiles.Count) project$(if ($projFiles.Count -ne 1) { 's' })) to the existing $(Split-Path $slnFile -Leaf) in $root.$refSummary$includeSummary"
     return
 }
 
@@ -245,4 +392,4 @@ Set-Content -Path $slnFile -Value $slnContent -NoNewline
 
 git -C $root init
 
-Write-Host "Created $root (solution $(Split-Path $slnFile -Leaf), project $Name from $ProjectType), wired to $coreName, git-initialized.$refSummary"
+Write-Host "Created $root (solution $(Split-Path $slnFile -Leaf), project $Name from $ProjectType), wired to $coreName, git-initialized.$refSummary$includeSummary"
