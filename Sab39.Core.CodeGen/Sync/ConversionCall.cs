@@ -1,4 +1,4 @@
-namespace Sab39.Core.CodeGen;
+namespace Sab39.Core.CodeGen.Sync;
 
 /// <summary>
 /// One way of getting from a value of the source type to a value of the target type.

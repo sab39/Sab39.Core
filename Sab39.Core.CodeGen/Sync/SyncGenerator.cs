@@ -4,10 +4,12 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
+using Sab39.Core.CodeGen.Analysis;
+
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
-namespace Sab39.Core.CodeGen;
+namespace Sab39.Core.CodeGen.Sync;
 
 /// <summary>
 /// Writes the property accessors and the paired sync methods declared by

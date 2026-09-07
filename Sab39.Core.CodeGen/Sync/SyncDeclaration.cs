@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace Sab39.Core.CodeGen;
+namespace Sab39.Core.CodeGen.Sync;
 
 /// <summary>
 /// One attribute, read into the three names it comes down to, whichever of the two forms wrote it.

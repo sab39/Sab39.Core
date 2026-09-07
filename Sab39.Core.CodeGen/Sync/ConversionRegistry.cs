@@ -2,9 +2,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 
+using Sab39.Core.CodeGen.Analysis;
+
 using Microsoft.CodeAnalysis;
 
-namespace Sab39.Core.CodeGen;
+namespace Sab39.Core.CodeGen.Sync;
 
 /// <summary>
 /// The conversions available in a compilation, keyed by the pair of types they bridge.

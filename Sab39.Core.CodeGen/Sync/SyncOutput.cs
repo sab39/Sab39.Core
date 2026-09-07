@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 using Microsoft.CodeAnalysis;
 
-namespace Sab39.Core.CodeGen;
+namespace Sab39.Core.CodeGen.Sync;
 
 /// <summary>
 /// Everything one sweep of a compilation produced.

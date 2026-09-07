@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Sab39.Core.CodeGen;
+namespace Sab39.Core.CodeGen.Sync;
 
 /// <summary>
 /// Everything one type mirrors against one receiver: the pair of sync methods to write, and the

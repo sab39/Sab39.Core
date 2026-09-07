@@ -5,7 +5,8 @@ house-style enforcement, source generators, small general-purpose libraries, and
 that wires all of it into a sibling repo automatically.
 
 Companion documents: **`csharp-style.md`** is the canonical statement of house style, of which
-`.editorconfig` is the enforceable subset. This document covers everything else — what's in the
+`.editorconfig` is the enforceable subset, and **`typed-dispatch.md`** covers the dispatch
+abstractions and their two generators in full. This document covers everything else — what's in the
 repo, how it's put together, and why.
 
 > **Maintaining this doc.** Record decisions and measured facts — not transient status, not verification
@@ -18,9 +19,13 @@ repo, how it's put together, and why.
 ## What's in the repo
 
 ```
-Sab39.Core                     net10.0 library: Collections, Components
+Sab39.Core                     net10.0 library: Collections, Components, TypedDispatch
 Sab39.Core.Analyzers           netstandard2.0 Roslyn analyzers + code fixes
 Sab39.Core.CodeGen             netstandard2.0 source generators
+  Analysis\                    symbol questions Roslyn doesn't answer: Symbols, Constraints, Variance
+  Sync\                        the [SyncWith] generator
+  TypedDispatch\Accept\        the Accept generator
+  TypedDispatch\Register\      the registration generator
 Utils\New-Sab39Project.ps1     repo/project scaffolding
 
 .editorconfig                  the enforceable subset of csharp-style.md
@@ -292,6 +297,31 @@ forever — and one list cannot disagree with itself.
 classified, so that forgetting one is an error, was considered and isn't wanted: a property that
 should sync and doesn't simply doesn't work, which shows up immediately, and the price would be
 annotating every property that has nothing to do with the receiver.
+
+---
+
+# Sab39.Core.TypedDispatch
+
+Pick the best concrete handler for each concrete subject type at compile time, register the lot, and
+dispatch to the right one at runtime from a reference typed only as the subject root. Two generators
+back it: one writes `Accept` into every subject, the other implements a partial method with the
+registration calls.
+
+**`Docs/typed-dispatch.md` is the full account** — the abstractions, the specificity ranking, why
+admission is asked of the compiler rather than ruled on, and the SAB02xx diagnostics. What is worth
+knowing from here is only how it sits alongside `SyncWith`:
+
+- **Same shape as `SyncWith`: the generator knows nothing about its consumer**, and the first consumer
+  lives in another repo. Sabric's rendering seam pairs a game object with the view that renders it;
+  nothing in `Sab39.Core.CodeGen` mentions a game, a view or a component.
+- **`Analysis\` is shared between all three generators**, and is where anything that is a question
+  about symbols rather than about a feature belongs. `Symbols` is the walking; `Constraints` answers
+  "could this type be written as that type argument"; `Variance` answers "could this type parameter
+  carry `in`". None of the three is dispatch-specific, which is why they aren't under
+  `TypedDispatch\`.
+- **The two halves are independent**, and were landed one at a time against a live consumer. Neither
+  generator reads the other's attributes, and a consumer can use the registration half with no
+  dispatching at all — which is what SAB0212 being a warning rather than an error is protecting.
 
 ---
 

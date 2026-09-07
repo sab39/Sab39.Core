@@ -1,4 +1,4 @@
-namespace Sab39.Core.CodeGen;
+namespace Sab39.Core.CodeGen.Sync;
 
 /// <summary>
 /// One property mirrored against one member of a receiver, with the conversions each direction
