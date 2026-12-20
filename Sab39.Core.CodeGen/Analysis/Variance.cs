@@ -40,7 +40,7 @@ internal static class Variance
         if (handler is not { TypeKind: TypeKind.Interface, TypeParameters.Length: 1 }) return [];
 
         var found = ImmutableArray.CreateBuilder<INamedTypeSymbol>();
-        HashSet<INamedTypeSymbol> visited = new(SymbolEqualityComparer.Default);
+        HashSet<INamedTypeSymbol> visited = [with(SymbolEqualityComparer.Default)];
 
         return Walk(handler.OriginalDefinition, 0, found, visited) ? found.ToImmutable() : [];
     }

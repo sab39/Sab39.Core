@@ -46,9 +46,13 @@
     compilation (as an analyzer, above) while they'd depend on Sab39.Core's build output - circular.
 
     The suffix match rather than a name match is deliberate: it covers analyzers and generators in
-    sibling repos too, which target netstandard2.0 and couldn't reference net10.0 Sab39.Core anyway.
+    sibling repos too, which target netstandard2.0 and couldn't reference net11.0 Sab39.Core anyway.
+
+    A repo that can't take the reference sets Sab39SkipCoreReference to true in its own wrapper; it
+    still gets the analyzers above. Setting it after the Import works, since MSBuild evaluates every
+    property before any item condition.
   -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sab39.Core' And !$(MSBuildProjectName.EndsWith('.Analyzers')) And !$(MSBuildProjectName.EndsWith('.CodeGen'))">
+  <ItemGroup Condition="'$(Sab39SkipCoreReference)' != 'true' And '$(MSBuildProjectName)' != 'Sab39.Core' And !$(MSBuildProjectName.EndsWith('.Analyzers')) And !$(MSBuildProjectName.EndsWith('.CodeGen'))">
     <ProjectReference Include="$(MSBuildThisFileDirectory)Sab39.Core\Sab39.Core.csproj" />
   </ItemGroup>
 

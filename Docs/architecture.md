@@ -19,7 +19,7 @@ repo, how it's put together, and why.
 ## What's in the repo
 
 ```
-Sab39.Core                     net10.0 library: Collections, Components, TypedDispatch
+Sab39.Core                     net11.0 library: Collections, Components, TypedDispatch
 Sab39.Core.Analyzers           netstandard2.0 Roslyn analyzers + code fixes
 Sab39.Core.CodeGen             netstandard2.0 source generators
   Analysis\                    symbol questions Roslyn doesn't answer: Symbols, Constraints, Variance
@@ -80,7 +80,7 @@ plain `$(MSBuildThisFileDirectory)Sab39.Core.Analyzers\...` with no `..\Sab39.Co
   folder.
 - **The injected `Sab39.Core` reference is withheld from any project named `*.Analyzers` or
   `*.CodeGen`**, not just Sab39.Core's own two. A Roslyn component targets `netstandard2.0` and could
-  not reference `net10.0` `Sab39.Core` in any case; the suffix is the marker, so a generator in a
+  not reference `net11.0` `Sab39.Core` in any case; the suffix is the marker, so a generator in a
   sibling repo works without a per-repo override. The analyzers themselves are still injected into
   those projects — only Sab39.Core's own two opt out of that, and only to avoid a cycle.
 
