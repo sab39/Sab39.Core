@@ -14,11 +14,17 @@ These are toy projects, written for Stuart's own entertainment. They are not int
 professional or released in any way. The guiding star of architecture is **"what sparks joy for
 Stuart"**, not what would be good practice under other circumstances.
 
-Wheel reinvention is deliberate and wanted. Building the machinery from scratch — a bespoke engine
-framework and a Blazor+SVG frontend rather than Godot or Unity, source generators and a custom
-analyzer enforcing house style `.editorconfig` can't express — *is the point*, because building
-frameworks is the fun part. Suggestions to adopt the existing equivalent of something already being
-built miss what the project is for: that decision was considered and made.
+The principle is **focus on the fun part, whichever way that cuts**. Often the fun part is building
+the machinery itself, and then wheel reinvention is deliberate and wanted: exploring from first
+principles a problem that already has well-established solutions is the point, not a cost. That's
+the case for the framework repos — a bespoke engine framework and a Blazor+SVG frontend rather than
+Godot or Unity, source generators and a custom analyzer enforcing house style `.editorconfig` can't
+express. Suggestions to adopt the existing equivalent of something already being built there miss
+what the project is for: that decision was considered and made.
+
+Other times the fun part is racing the car, not building the wheels: a project that exists to play
+with what the machinery *does* — tweaking a simulation's rules and seeing what happens, say. There,
+suitable pre-built wheels are wanted, and existing code is a problem only where it ties our hands.
 
 **That does not generalize past the thing being built.** Suggesting an existing technology that fits
 a need, or pointing at how another project solved a problem we're facing, is welcome — especially
