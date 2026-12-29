@@ -16,7 +16,8 @@ public interface IEntityType<TEntityInterface, TTypeInterface>
     where TTypeInterface : IEntityType<TEntityInterface, TTypeInterface>
 {
     /// <summary>
-    /// The stable, programmatic identifier of this entity type. Defaults to the fully qualified type name.
+    /// The stable, programmatic identifier of this entity type. Defaults to the class name, without its
+    /// namespace or any family suffix. It has to be unique in its family, so one of two classes with the same name has to override it.
     /// </summary>
     string Identifier { get; }
 

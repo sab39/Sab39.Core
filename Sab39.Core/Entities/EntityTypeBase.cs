@@ -29,7 +29,18 @@ public abstract class EntityTypeBase<TEntity, TEntityInterface, TTypeInterface> 
         return attribute.CreateCustomType() ?? TEntity.CreateDefaultType();
     });
 
-    public virtual string Identifier => typeof(TEntity).FullName!;
+    public virtual string Identifier { get; } = GetDefaultIdentifier();
+
+    /// <summary>
+    /// The name of the class, without its namespace, or its family's name if it ends in that: an <c>IFoo</c> called <c>XyzFoo</c> is <c>Xyz</c>.
+    /// </summary>
+    private static string GetDefaultIdentifier()
+    {
+        var name = typeof(TEntity).Name;
+        var family = typeof(TEntityInterface).Name[1..];
+
+        return name.Length > family.Length && name.EndsWith(family, StringComparison.Ordinal) ? name[..^family.Length] : name;
+    }
 
     public virtual string Name => TEntity.Name;
 
